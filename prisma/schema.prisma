@@ -1,0 +1,267 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// NextAuth standard tables
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  
+  // Custom profile fields
+  role          String    @default("learner")
+  displayName   String?
+  avatarUrl     String?
+  xp            Int       @default(0)
+  level         Int       @default(1)
+  preferences   Json?     // { soundEffects: true, reducedMotion: false }
+  
+  accounts      Account[]
+  sessions      Session[]
+
+  // Relations
+  enrollments   CourseEnrollment[]
+  progress      LessonProgress[]
+  quizAttempts  QuizAttempt[]
+  streaks       Streak[]
+  userQuests    UserQuest[]
+  userBadges    UserBadge[]
+  xpTransactions XpTransaction[]
+  notifications Notification[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+// Content Models
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  status      String   @default("published")
+  xpReward    Int      @default(0)
+  
+  modules     Module[]
+  enrollments CourseEnrollment[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Module {
+  id        String   @id @default(cuid())
+  title     String
+  order     Int
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  
+  lessons   Lesson[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  title       String
+  content     String   @db.Text
+  type        String   @default("text") // text, video
+  contentUrl  String?
+  order       Int
+  xpReward    Int      @default(100)
+  
+  moduleId    String
+  module      Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  
+  questions   Question[]
+  progress    LessonProgress[]
+  quizAttempts QuizAttempt[] // Assuming quizzes are tied to lessons (e.g. boss battle lessons)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Question {
+  id                String   @id @default(cuid())
+  questionText      String
+  options           Json     // Array of strings
+  correctOptionIndex Int
+  explanation       String?  @db.Text
+  
+  lessonId          String
+  lesson            Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+// Learning State Models
+model CourseEnrollment {
+  id        String   @id @default(cuid())
+  status    String   @default("active") // active, completed
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  enrolledAt DateTime @default(now())
+  @@unique([userId, courseId])
+}
+
+model LessonProgress {
+  id        String   @id @default(cuid())
+  status    String   @default("in_progress") // in_progress, completed
+  notes     Json?    // Array of strings or objects
+  bookmarks Json?
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  completedAt DateTime?
+  @@unique([userId, lessonId])
+}
+
+model QuizAttempt {
+  id            String   @id @default(cuid())
+  score         Int
+  totalQuestions Int
+  passed        Boolean  @default(false)
+  xpEarned      Int      @default(0)
+  isBossBattle  Boolean  @default(false)
+  
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId      String
+  lesson        Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  attemptedAt   DateTime @default(now())
+}
+
+// Gamification Models
+model Streak {
+  id             String   @id @default(cuid())
+  currentCount   Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastActiveDate DateTime
+  
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+}
+
+model Quest {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  targetCount Int
+  xpReward    Int
+  type        String   // daily, weekly
+  actionType  String   // lesson_complete, quiz_pass
+  
+  userQuests  UserQuest[]
+
+  createdAt   DateTime @default(now())
+}
+
+model UserQuest {
+  id           String   @id @default(cuid())
+  currentCount Int      @default(0)
+  status       String   @default("in_progress") // in_progress, claimed
+  assignedDate DateTime @default(now()) // Can be used to check if daily/weekly quest is still valid
+  
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questId      String
+  quest        Quest    @relation(fields: [questId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questId, assignedDate])
+}
+
+model Badge {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  icon        String
+  xpRequired  Int      @default(0)
+  
+  userBadges  UserBadge[]
+}
+
+model UserBadge {
+  id        String   @id @default(cuid())
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeId   String
+  badge     Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  earnedAt  DateTime @default(now())
+  @@unique([userId, badgeId])
+}
+
+model XpTransaction {
+  id        String   @id @default(cuid())
+  amount    Int
+  reason    String
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
