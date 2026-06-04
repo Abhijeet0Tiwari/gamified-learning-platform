@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useGameStore } from '@/lib/store';
-import { ShieldCheck, BarChart3, PlusCircle, AlertCircle, Sparkles, BookOpen, HelpCircle } from 'lucide-react';
+import { ShieldCheck, BarChart3, PlusCircle, AlertCircle, Sparkles, BookOpen, HelpCircle, Users, Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import ProgressBar from '@/components/shared/ProgressBar';
 
@@ -20,11 +20,23 @@ interface DropdownItem {
   title: string;
 }
 
+interface UserProgress {
+  id: string;
+  displayName: string;
+  email: string;
+  role: string;
+  xp: number;
+  level: number;
+  completedLessons: number;
+  quizAttemptsCount: number;
+  createdAt: string;
+}
+
 export default function AdminConsole() {
   const { user, playSound, showXPToast } = useGameStore();
   const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState<'stats' | 'course' | 'lesson' | 'question'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'ai-seeder' | 'course' | 'lesson' | 'question'>('stats');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
@@ -33,6 +45,11 @@ export default function AdminConsole() {
   const [courses, setCourses] = useState<DropdownItem[]>([]);
   const [modules, setModules] = useState<any[]>([]);
   const [lessons, setLessons] = useState<DropdownItem[]>([]);
+  const [usersProgress, setUsersProgress] = useState<UserProgress[]>([]);
+
+  // Form states: AI Course Seeder
+  const [aiTopic, setAiTopic] = useState('');
+  const [generatingAI, setGeneratingAI] = useState(false);
 
   // Form states: Create Course
   const [cTitle, setCTitle] = useState('');
@@ -67,6 +84,7 @@ export default function AdminConsole() {
       setCourses(data.courses || []);
       setModules(data.modules || []);
       setLessons(data.lessons || []);
+      setUsersProgress(data.usersProgress || []);
 
       if (data.courses?.length > 0) {
         setSelectedCourseId(data.courses[0].id);
@@ -89,6 +107,40 @@ export default function AdminConsole() {
     }
     fetchAdminData();
   }, [user]);
+
+  const handleGenerateAICourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiTopic.trim()) return;
+    setGeneratingAI(true);
+    setError('');
+    playSound('click');
+
+    try {
+      const res = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'generateAICourse',
+          topic: aiTopic.trim(),
+        }),
+      });
+
+      if (!res.ok) {
+        const d = await res.json();
+        setError(d.error || 'Failed to generate course using Gemini AI.');
+      } else {
+        const d = await res.json();
+        setAiTopic('');
+        showXPToast(0, `AI successfully generated "${d.course.title}"!`);
+        setActiveTab('stats');
+        await fetchAdminData();
+      }
+    } catch (err) {
+      setError('Connection failed. Verify your Gemini API Key configuration.');
+    } finally {
+      setGeneratingAI(false);
+    }
+  };
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,7 +184,6 @@ export default function AdminConsole() {
     setError('');
     playSound('click');
 
-    // Find first module ID matching the selected course
     const matchingModule = modules.find(m => m.courseId === selectedCourseId);
     if (!matchingModule) {
       setError('No active modules found for this course. Please seed first.');
@@ -228,7 +279,7 @@ export default function AdminConsole() {
         <div>
           <h2 className="text-3xl font-extrabold text-white">Administrative Console</h2>
           <p className="text-zinc-400 text-sm mt-0.5">
-            Overview learner activities, configure curriculum courses, and build practice quizzes.
+            Overview learner activities, generate courses via Gemini AI, and configure curriculums.
           </p>
         </div>
       </div>
@@ -237,6 +288,7 @@ export default function AdminConsole() {
       <div className="flex flex-wrap gap-2 border-b border-zinc-900 pb-3">
         {[
           { id: 'stats', label: 'Stats Analytics', icon: BarChart3 },
+          { id: 'ai-seeder', label: 'Gemini AI Seeder', icon: Sparkles },
           { id: 'course', label: 'Create Course', icon: PlusCircle },
           { id: 'lesson', label: 'Add Lesson', icon: BookOpen },
           { id: 'question', label: 'Quiz Builder', icon: HelpCircle },
@@ -273,21 +325,70 @@ export default function AdminConsole() {
 
       {/* TAB CONTENT: Stats Analytics */}
       {activeTab === 'stats' && (
-        <div className="space-y-6">
+        <div className="space-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { label: 'Total Learners', val: analytics.totalUsers },
-              { label: 'Active Courses', val: analytics.totalCourses },
-              { label: 'Total Lessons', val: analytics.totalLessons },
-              { label: 'XP Distributed', val: analytics.totalXPAwarded },
+              { label: 'Total Learners', val: analytics.totalUsers, icon: Users },
+              { label: 'Active Courses', val: analytics.totalCourses, icon: BookOpen },
+              { label: 'Total Lessons', val: analytics.totalLessons, icon: PlusCircle },
+              { label: 'XP Distributed', val: analytics.totalXPAwarded, icon: Trophy },
             ].map((card, idx) => (
-              <div key={idx} className="glass-panel border border-zinc-800 rounded-2xl p-5 text-left">
+              <div key={idx} className="glass-panel border border-zinc-800 rounded-2xl p-5 text-left relative overflow-hidden">
                 <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest block">
                   {card.label}
                 </span>
                 <span className="text-2xl font-black text-white block mt-2">{card.val}</span>
               </div>
             ))}
+          </div>
+
+          {/* User Progress Tracking Section */}
+          <div className="glass-panel border border-zinc-800 rounded-3xl p-5 text-left overflow-x-auto">
+            <h3 className="text-base font-bold text-zinc-200 mb-4 flex items-center gap-2">
+              <Users className="h-4.5 w-4.5 text-rose-400" />
+              Learner Progress Tracking
+            </h3>
+            
+            <table className="w-full text-xs text-zinc-300 min-w-[700px]">
+              <thead>
+                <tr className="border-b border-zinc-900 text-zinc-500 text-[10px] font-black uppercase tracking-wider">
+                  <th className="py-3 text-left">Learner</th>
+                  <th className="py-3 text-left">Email</th>
+                  <th className="py-3 text-center">Role</th>
+                  <th className="py-3 text-center">Level</th>
+                  <th className="py-3 text-center">Completed Lessons</th>
+                  <th className="py-3 text-center">Quizzes Taken</th>
+                  <th className="py-3 text-right">Total XP</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-900">
+                {usersProgress.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-6 text-center text-zinc-500">No active learners registered.</td>
+                  </tr>
+                ) : (
+                  usersProgress.map(student => (
+                    <tr key={student.id} className="hover:bg-zinc-900/25">
+                      <td className="py-3.5 font-bold text-zinc-100">{student.displayName}</td>
+                      <td className="py-3.5 text-zinc-400">{student.email}</td>
+                      <td className="py-3.5 text-center">
+                        <span className={`px-2 py-0.5 rounded-[6px] text-[10px] font-extrabold uppercase ${
+                          student.role === 'admin' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' :
+                          student.role === 'guardian' ? 'bg-orange-500/10 text-orange-400 border border-orange-500/20' :
+                          'bg-violet-500/10 text-violet-400 border border-violet-500/20'
+                        }`}>
+                          {student.role}
+                        </span>
+                      </td>
+                      <td className="py-3.5 text-center font-bold text-violet-400">LV {student.level}</td>
+                      <td className="py-3.5 text-center text-zinc-400 font-semibold">{student.completedLessons}</td>
+                      <td className="py-3.5 text-center text-zinc-400 font-semibold">{student.quizAttemptsCount}</td>
+                      <td className="py-3.5 text-right font-black text-white">{student.xp} XP</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
 
           {/* Enrollments distribution */}
@@ -309,6 +410,56 @@ export default function AdminConsole() {
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB CONTENT: AI Seeder */}
+      {activeTab === 'ai-seeder' && (
+        <div className="glass-panel border border-zinc-800 rounded-3xl p-6 text-left max-w-xl relative overflow-hidden">
+          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-violet-600/5 blur-[80px]" />
+          
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles className="h-5 w-5 text-violet-400 animate-pulse" />
+            <h3 className="text-lg font-bold text-zinc-100">Gemini AI Syllabus Generator</h3>
+          </div>
+          <p className="text-zinc-400 text-xs mb-6 leading-relaxed">
+            Enter any technical learning topic. The system will connect to the Gemini API, automatically format a comprehensive course, generate 3 full-text lessons, and build associated practice quiz questions.
+          </p>
+
+          <form onSubmit={handleGenerateAICourse} className="space-y-5">
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
+                Target Topic / Subject
+              </label>
+              <input
+                type="text"
+                required
+                disabled={generatingAI}
+                placeholder="e.g. Next.js App Router, Docker Containers, Git branching, React hooks"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500/50 transition-all disabled:opacity-50"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={generatingAI || !aiTopic.trim()}
+              className="w-full py-3.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              {generatingAI ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent mr-1"></div>
+                  Generating Course Nodes with Gemini AI...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4.5 w-4.5" />
+                  GENERATE SYLLABUS PATHWAYS
+                </>
+              )}
+            </button>
+          </form>
         </div>
       )}
 

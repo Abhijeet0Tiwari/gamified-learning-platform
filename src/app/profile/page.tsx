@@ -41,6 +41,7 @@ export default function Profile() {
 
   // Profile preferences form state
   const [displayName, setDisplayName] = useState('');
+  const [role, setRole] = useState<'learner' | 'guardian'>('learner');
   const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export default function Profile() {
 
         if (user) {
           setDisplayName(user.displayName);
+          setRole(user.role as any || 'learner');
         }
       } catch (e) {
         console.error(e);
@@ -79,12 +81,12 @@ export default function Profile() {
       const res = await fetch('/api/me/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: displayName.trim() }),
+        body: JSON.stringify({ displayName: displayName.trim(), role }),
       });
       const data = await res.json();
       if (data && data.user) {
         setUser(data.user);
-        showXPToast(0, 'Display name updated!');
+        showXPToast(0, 'Identity settings updated!');
       }
     } catch (err) {
       console.error(err);
@@ -197,9 +199,23 @@ export default function Profile() {
               />
             </div>
 
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
+                Account Role
+              </label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as any)}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-2 px-3 text-xs text-zinc-300 focus:outline-none focus:border-violet-500/60 transition-all"
+              >
+                <option value="learner">Student / Learner</option>
+                <option value="guardian">Parent / Guardian</option>
+              </select>
+            </div>
+
             <button
               type="submit"
-              disabled={updating || displayName.trim() === user.displayName}
+              disabled={updating || (displayName.trim() === user.displayName && role === user.role)}
               className="w-full py-2 px-4 rounded-lg bg-zinc-850 hover:bg-zinc-800 disabled:opacity-40 text-zinc-300 font-bold text-xs border border-zinc-800/80 transition-all cursor-pointer flex items-center justify-center"
             >
               {updating ? 'Saving changes...' : 'Save settings'}

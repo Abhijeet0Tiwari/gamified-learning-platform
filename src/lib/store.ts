@@ -3,7 +3,7 @@ import { create } from 'zustand';
 interface UserSafe {
   id: string;
   email: string;
-  role: 'admin' | 'learner';
+  role: 'admin' | 'learner' | 'guardian';
   displayName: string;
   avatarUrl: string;
   xp: number;

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useGameStore } from '@/lib/store';
-import { Flame, Compass, Award, Trophy, User as UserIcon, LogOut, Volume2, VolumeX, ShieldAlert, Sparkles } from 'lucide-react';
+import { Flame, Compass, Award, Trophy, User as UserIcon, LogOut, Volume2, VolumeX, ShieldAlert, Sparkles, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { signOut } from 'next-auth/react';
 
@@ -100,6 +100,22 @@ export default function NavBar() {
               Admin Panel
             </Link>
           )}
+
+          {/* Guardian panel link */}
+          {user.role === 'guardian' && (
+            <Link
+              href="/guardian"
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                pathname.startsWith('/guardian')
+                  ? 'bg-orange-500/10 text-orange-400 border border-orange-500/20'
+                  : 'text-orange-450 hover:text-orange-300 hover:bg-zinc-800/40'
+              }`}
+              onClick={() => playSound('click')}
+            >
+              <Users className="h-4 w-4" />
+              Guardian Console
+            </Link>
+          )}
         </div>
 
         {/* User stats & controllers */}
@@ -166,6 +182,18 @@ export default function NavBar() {
           >
             <ShieldAlert className="h-5 w-5" />
             <span>Admin</span>
+          </Link>
+        )}
+        {user.role === 'guardian' && (
+          <Link
+            href="/guardian"
+            className={`flex flex-col items-center gap-1 p-1 text-xs transition-all ${
+              pathname.startsWith('/guardian') ? 'text-orange-400 font-semibold' : 'text-orange-405 hover:text-orange-350'
+            }`}
+            onClick={() => playSound('click')}
+          >
+            <Users className="h-5 w-5" />
+            <span>Guardian</span>
           </Link>
         )}
       </div>

@@ -9,7 +9,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { displayName, avatarUrl, preferences } = await request.json();
+    const { displayName, avatarUrl, preferences, role } = await request.json();
 
     const dbUser = await prisma.user.findUnique({
       where: { id: user.id }
@@ -22,6 +22,7 @@ export async function PATCH(request: Request) {
     const updateData: any = {};
     if (displayName) updateData.displayName = displayName;
     if (avatarUrl) updateData.avatarUrl = avatarUrl;
+    if (role && (role === 'learner' || role === 'guardian')) updateData.role = role;
     if (preferences) {
       // Prisma Json needs to be merged properly or completely overwritten.
       // Assuming a complete overwrite for simplicity or merge if we get the old one
