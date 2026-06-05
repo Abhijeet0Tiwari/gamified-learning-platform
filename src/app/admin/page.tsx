@@ -101,7 +101,8 @@ export default function AdminConsole() {
   };
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
+    if (!user) return;
+    if (user.role !== 'admin') {
       router.push('/dashboard');
       return;
     }
@@ -261,448 +262,466 @@ export default function AdminConsole() {
 
   if (loading || !analytics) {
     return (
-      <div className="flex h-[60vh] flex-col items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-500 border-t-transparent"></div>
-        <p className="mt-4 text-sm text-zinc-500">Loading admin operations...</p>
+      <div className="flex h-screen w-full flex-col items-center justify-center bg-gray-50">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent"></div>
+        <p className="mt-4 text-sm font-semibold text-emerald-600">Initializing Secure Admin Portal...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
-      
-      {/* Title */}
-      <div className="flex items-center gap-3">
-        <div className="h-12 w-12 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
-          <ShieldCheck className="h-6 w-6" />
-        </div>
-        <div>
-          <h2 className="text-3xl font-extrabold text-white">Administrative Console</h2>
-          <p className="text-zinc-400 text-sm mt-0.5">
-            Overview learner activities, generate courses via Gemini AI, and configure curriculums.
-          </p>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-zinc-900 pb-3">
-        {[
-          { id: 'stats', label: 'Stats Analytics', icon: BarChart3 },
-          { id: 'ai-seeder', label: 'Gemini AI Seeder', icon: Sparkles },
-          { id: 'course', label: 'Create Course', icon: PlusCircle },
-          { id: 'lesson', label: 'Add Lesson', icon: BookOpen },
-          { id: 'question', label: 'Quiz Builder', icon: HelpCircle },
-        ].map(tab => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                playSound('click');
-                setActiveTab(tab.id as any);
-                setError('');
-              }}
-              className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Error alert */}
-      {error && (
-        <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs animate-pulse">
-          <AlertCircle className="h-4.5 w-4.5" />
-          <p className="font-semibold">{error}</p>
-        </div>
-      )}
-
-      {/* TAB CONTENT: Stats Analytics */}
-      {activeTab === 'stats' && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { label: 'Total Learners', val: analytics.totalUsers, icon: Users },
-              { label: 'Active Courses', val: analytics.totalCourses, icon: BookOpen },
-              { label: 'Total Lessons', val: analytics.totalLessons, icon: PlusCircle },
-              { label: 'XP Distributed', val: analytics.totalXPAwarded, icon: Trophy },
-            ].map((card, idx) => (
-              <div key={idx} className="glass-panel border border-zinc-800 rounded-2xl p-5 text-left relative overflow-hidden">
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest block">
-                  {card.label}
-                </span>
-                <span className="text-2xl font-black text-white block mt-2">{card.val}</span>
-              </div>
-            ))}
+    <div className="min-h-screen w-full bg-slate-50 p-6 md:p-12 font-sans">
+      <div className="max-w-6xl mx-auto space-y-8">
+        
+        {/* Header Title */}
+        <div className="flex items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-emerald-100/50">
+          <div className="h-14 w-14 rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-600 shadow-inner">
+            <ShieldCheck className="h-7 w-7" />
           </div>
-
-          {/* User Progress Tracking Section */}
-          <div className="glass-panel border border-zinc-800 rounded-3xl p-5 text-left overflow-x-auto">
-            <h3 className="text-base font-bold text-zinc-200 mb-4 flex items-center gap-2">
-              <Users className="h-4.5 w-4.5 text-rose-400" />
-              Learner Progress Tracking
-            </h3>
-            
-            <table className="w-full text-xs text-zinc-300 min-w-[700px]">
-              <thead>
-                <tr className="border-b border-zinc-900 text-zinc-500 text-[10px] font-black uppercase tracking-wider">
-                  <th className="py-3 text-left">Learner</th>
-                  <th className="py-3 text-left">Email</th>
-                  <th className="py-3 text-center">Role</th>
-                  <th className="py-3 text-center">Level</th>
-                  <th className="py-3 text-center">Completed Lessons</th>
-                  <th className="py-3 text-center">Quizzes Taken</th>
-                  <th className="py-3 text-right">Total XP</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-900">
-                {usersProgress.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-6 text-center text-zinc-500">No active learners registered.</td>
-                  </tr>
-                ) : (
-                  usersProgress.map(student => (
-                    <tr key={student.id} className="hover:bg-zinc-900/25">
-                      <td className="py-3.5 font-bold text-zinc-100">{student.displayName}</td>
-                      <td className="py-3.5 text-zinc-400">{student.email}</td>
-                      <td className="py-3.5 text-center">
-                        <span className={`px-2 py-0.5 rounded-[6px] text-[10px] font-extrabold uppercase ${
-                          student.role === 'admin' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' :
-                          student.role === 'guardian' ? 'bg-orange-500/10 text-orange-400 border border-orange-500/20' :
-                          'bg-violet-500/10 text-violet-400 border border-violet-500/20'
-                        }`}>
-                          {student.role}
-                        </span>
-                      </td>
-                      <td className="py-3.5 text-center font-bold text-violet-400">LV {student.level}</td>
-                      <td className="py-3.5 text-center text-zinc-400 font-semibold">{student.completedLessons}</td>
-                      <td className="py-3.5 text-center text-zinc-400 font-semibold">{student.quizAttemptsCount}</td>
-                      <td className="py-3.5 text-right font-black text-white">{student.xp} XP</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Enrollments distribution */}
-          <div className="glass-panel border border-zinc-800 rounded-3xl p-5 text-left">
-            <h3 className="text-base font-bold text-zinc-200 mb-4">Course Enrollment Metrics</h3>
-            <div className="space-y-4">
-              {analytics.courseStats.map((stat, idx) => (
-                <div key={idx} className="space-y-1.5">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-zinc-300 font-semibold">{stat.title}</span>
-                    <span className="text-rose-400 font-bold">{stat.enrollments} Enrolled</span>
-                  </div>
-                  <ProgressBar
-                    value={analytics.totalUsers > 0 ? (stat.enrollments / analytics.totalUsers) * 100 : 0}
-                    color="rose"
-                    size="sm"
-                  />
-                </div>
-              ))}
-            </div>
+          <div>
+            <h2 className="text-3xl font-extrabold text-slate-800 tracking-tight">Admin Portal</h2>
+            <p className="text-slate-500 text-sm mt-1">
+              Manage content, view advanced analytics, and oversee your learners securely.
+            </p>
           </div>
         </div>
-      )}
 
-      {/* TAB CONTENT: AI Seeder */}
-      {activeTab === 'ai-seeder' && (
-        <div className="glass-panel border border-zinc-800 rounded-3xl p-6 text-left max-w-xl relative overflow-hidden">
-          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-violet-600/5 blur-[80px]" />
-          
-          <div className="flex items-center gap-2 mb-4">
-            <Sparkles className="h-5 w-5 text-violet-400 animate-pulse" />
-            <h3 className="text-lg font-bold text-zinc-100">Gemini AI Syllabus Generator</h3>
-          </div>
-          <p className="text-zinc-400 text-xs mb-6 leading-relaxed">
-            Enter any technical learning topic. The system will connect to the Gemini API, automatically format a comprehensive course, generate 3 full-text lessons, and build associated practice quiz questions.
-          </p>
-
-          <form onSubmit={handleGenerateAICourse} className="space-y-5">
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                Target Topic / Subject
-              </label>
-              <input
-                type="text"
-                required
-                disabled={generatingAI}
-                placeholder="e.g. Next.js App Router, Docker Containers, Git branching, React hooks"
-                value={aiTopic}
-                onChange={(e) => setAiTopic(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500/50 transition-all disabled:opacity-50"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={generatingAI || !aiTopic.trim()}
-              className="w-full py-3.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              {generatingAI ? (
-                <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent mr-1"></div>
-                  Generating Course Nodes with Gemini AI...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4.5 w-4.5" />
-                  GENERATE SYLLABUS PATHWAYS
-                </>
-              )}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* TAB CONTENT: Create Course */}
-      {activeTab === 'course' && (
-        <div className="glass-panel border border-zinc-800 rounded-3xl p-6 text-left max-w-xl">
-          <form onSubmit={handleCreateCourse} className="space-y-5">
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                COURSE SYLLABUS TITLE
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="React Advanced Mechanics"
-                value={cTitle}
-                onChange={(e) => setCTitle(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500/50 transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                SYLLABUS DESCRIPTION
-              </label>
-              <textarea
-                required
-                placeholder="Dive into hooks, context, state optimization, and compiler actions."
-                value={cDesc}
-                onChange={(e) => setCDesc(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500/50 transition-all resize-none h-24"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                COURSE COMPLETE XP REWARD
-              </label>
-              <input
-                type="number"
-                required
-                value={cXPReward}
-                onChange={(e) => setCXPReward(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-white focus:outline-none focus:border-rose-500/50 transition-all"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={actionLoading}
-              className="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center"
-            >
-              {actionLoading ? 'Creating Course...' : 'CREATE PATH & MODULE'}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* TAB CONTENT: Add Lesson */}
-      {activeTab === 'lesson' && (
-        <div className="glass-panel border border-zinc-800 rounded-3xl p-6 text-left max-w-xl">
-          <form onSubmit={handleCreateLesson} className="space-y-5">
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                SELECT TARGET COURSE
-              </label>
-              <select
-                value={selectedCourseId}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-zinc-300 focus:outline-none focus:border-rose-500/50 transition-all"
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap gap-2 pb-2">
+          {[
+            { id: 'stats', label: 'Dashboard', icon: BarChart3 },
+            { id: 'ai-seeder', label: 'AI Builder', icon: Sparkles },
+            { id: 'course', label: 'New Course', icon: PlusCircle },
+            { id: 'lesson', label: 'Add Lesson', icon: BookOpen },
+            { id: 'question', label: 'Quiz Creator', icon: HelpCircle },
+          ].map(tab => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  playSound('click');
+                  setActiveTab(tab.id as any);
+                  setError('');
+                }}
+                className={`flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ease-out cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20 translate-y-[-2px]'
+                    : 'bg-white text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 border border-slate-200'
+                }`}
               >
-                {courses.map(c => (
-                  <option key={c.id} value={c.id}>{c.title}</option>
-                ))}
-              </select>
+                <Icon className="h-4.5 w-4.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Error alert */}
+        {error && (
+          <div className="flex items-center gap-3 px-5 py-4 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm animate-in fade-in slide-in-from-top-4 duration-300">
+            <AlertCircle className="h-5 w-5 flex-shrink-0" />
+            <p className="font-semibold">{error}</p>
+          </div>
+        )}
+
+        {/* TAB CONTENT: Stats Analytics */}
+        {activeTab === 'stats' && (
+          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              {[
+                { label: 'Total Learners', val: analytics.totalUsers, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
+                { label: 'Active Courses', val: analytics.totalCourses, icon: BookOpen, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+                { label: 'Total Lessons', val: analytics.totalLessons, icon: PlusCircle, color: 'text-purple-600', bg: 'bg-purple-50' },
+                { label: 'XP Distributed', val: analytics.totalXPAwarded, icon: Trophy, color: 'text-amber-500', bg: 'bg-amber-50' },
+              ].map((card, idx) => {
+                const Icon = card.icon;
+                return (
+                  <div key={idx} className="bg-white border border-slate-100 shadow-sm rounded-2xl p-6 relative overflow-hidden transition-all hover:shadow-md hover:-translate-y-1">
+                    <div className={`absolute top-0 right-0 p-4 opacity-50 ${card.color}`}>
+                      <Icon className="h-16 w-16 opacity-20 -mr-4 -mt-4" />
+                    </div>
+                    <div className={`w-10 h-10 rounded-xl ${card.bg} ${card.color} flex items-center justify-center mb-4`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-widest block">
+                      {card.label}
+                    </span>
+                    <span className="text-3xl font-black text-slate-800 block mt-1">{card.val}</span>
+                  </div>
+                );
+              })}
             </div>
 
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                LESSON SUBJECT TITLE
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="React Hooks & UseState"
-                value={lTitle}
-                onChange={(e) => setLTitle(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500/50 transition-all"
-              />
+            {/* User Progress Tracking Section */}
+            <div className="bg-white border border-slate-100 shadow-sm rounded-2xl p-6 overflow-x-auto">
+              <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+                <Users className="h-5 w-5 text-emerald-500" />
+                Learner Engagement
+              </h3>
+              
+              <table className="w-full text-sm text-left min-w-[800px]">
+                <thead>
+                  <tr className="border-b-2 border-slate-100 text-slate-500 text-xs font-black uppercase tracking-wider">
+                    <th className="py-4 px-2">Learner Name</th>
+                    <th className="py-4 px-2">Email</th>
+                    <th className="py-4 px-2 text-center">Role</th>
+                    <th className="py-4 px-2 text-center">Level</th>
+                    <th className="py-4 px-2 text-center">Lessons</th>
+                    <th className="py-4 px-2 text-center">Quizzes</th>
+                    <th className="py-4 px-2 text-right">Total XP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {usersProgress.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-slate-500 font-medium">No active learners registered.</td>
+                    </tr>
+                  ) : (
+                    usersProgress.map(student => (
+                      <tr key={student.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-4 px-2 font-bold text-slate-800">{student.displayName}</td>
+                        <td className="py-4 px-2 text-slate-500">{student.email}</td>
+                        <td className="py-4 px-2 text-center">
+                          <span className={`px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${
+                            student.role === 'admin' ? 'bg-emerald-100 text-emerald-700' :
+                            student.role === 'guardian' ? 'bg-amber-100 text-amber-700' :
+                            'bg-slate-100 text-slate-600'
+                          }`}>
+                            {student.role}
+                          </span>
+                        </td>
+                        <td className="py-4 px-2 text-center font-bold text-emerald-600">LV {student.level}</td>
+                        <td className="py-4 px-2 text-center text-slate-600 font-semibold">{student.completedLessons}</td>
+                        <td className="py-4 px-2 text-center text-slate-600 font-semibold">{student.quizAttemptsCount}</td>
+                        <td className="py-4 px-2 text-right font-black text-slate-800">{student.xp.toLocaleString()} XP</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                LESSON CONTENT (MARKDOWN TEXT)
-              </label>
-              <textarea
-                required
-                placeholder="React utilizes hooks to trigger renders. UseState creates state..."
-                value={lContent}
-                onChange={(e) => setLContent(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500/50 transition-all resize-none h-32"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                  LESSON MEDIA TYPE
-                </label>
-                <select
-                  value={lType}
-                  onChange={(e) => setLType(e.target.value as any)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-zinc-300 focus:outline-none focus:border-rose-500/50 transition-all"
-                >
-                  <option value="text">Text Article</option>
-                  <option value="video">Video Lecture</option>
-                </select>
+            {/* Enrollments distribution */}
+            <div className="bg-white border border-slate-100 shadow-sm rounded-2xl p-6">
+              <h3 className="text-lg font-bold text-slate-800 mb-6">Course Enrollments</h3>
+              <div className="space-y-6">
+                {analytics.courseStats.map((stat, idx) => {
+                  const percentage = analytics.totalUsers > 0 ? (stat.enrollments / analytics.totalUsers) * 100 : 0;
+                  return (
+                    <div key={idx} className="space-y-2">
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-slate-700 font-bold">{stat.title}</span>
+                        <span className="text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-md">{stat.enrollments} Learners</span>
+                      </div>
+                      <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-emerald-500 rounded-full transition-all duration-1000 ease-out"
+                          style={{ width: `${percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB CONTENT: AI Seeder */}
+        {activeTab === 'ai-seeder' && (
+          <div className="bg-white shadow-sm border border-slate-100 rounded-2xl p-8 max-w-2xl animate-in fade-in zoom-in-95 duration-500 relative overflow-hidden">
+            <div className="absolute right-0 top-0 h-64 w-64 rounded-full bg-emerald-500/5 blur-[100px]" />
+            
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-emerald-50 rounded-xl">
+                <Sparkles className="h-6 w-6 text-emerald-500" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-800">AI Syllabus Generator</h3>
+            </div>
+            <p className="text-slate-500 text-sm mb-8 leading-relaxed">
+              Accelerate course creation using AI. Enter any topic, and the system will automatically format a structured curriculum complete with lessons and quizzes.
+            </p>
+
+            <form onSubmit={handleGenerateAICourse} className="space-y-6 relative z-10">
               <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                  XP VALUATION
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Target Topic / Subject
+                </label>
+                <input
+                  type="text"
+                  required
+                  disabled={generatingAI}
+                  placeholder="e.g. Next.js App Router, Docker Containers..."
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3.5 px-4 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all disabled:opacity-50"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={generatingAI || !aiTopic.trim()}
+                className="w-full py-4 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:hover:bg-emerald-600 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                {generatingAI ? (
+                  <>
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                    Generating Syllabus...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-5 w-5" />
+                    GENERATE COURSE
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TAB CONTENT: Create Course */}
+        {activeTab === 'course' && (
+          <div className="bg-white shadow-sm border border-slate-100 rounded-2xl p-8 max-w-2xl animate-in fade-in zoom-in-95 duration-500">
+            <h3 className="text-xl font-bold text-slate-800 mb-6">Create New Course</h3>
+            <form onSubmit={handleCreateCourse} className="space-y-6">
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Course Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Advanced React Mechanics"
+                  value={cTitle}
+                  onChange={(e) => setCTitle(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Course Description
+                </label>
+                <textarea
+                  required
+                  placeholder="A deep dive into hooks, state, and performance..."
+                  value={cDesc}
+                  onChange={(e) => setCDesc(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl p-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all resize-none h-32"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Completion XP Reward
                 </label>
                 <input
                   type="number"
                   required
-                  value={lXPReward}
-                  onChange={(e) => setLXPReward(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-white focus:outline-none focus:border-rose-500/50 transition-all"
+                  value={cXPReward}
+                  onChange={(e) => setCXPReward(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
                 />
               </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={actionLoading || courses.length === 0}
-              className="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center"
-            >
-              {actionLoading ? 'Creating Lesson...' : 'SAVE MODULE LESSON'}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* TAB CONTENT: Quiz Builder */}
-      {activeTab === 'question' && (
-        <div className="glass-panel border border-zinc-800 rounded-3xl p-6 text-left max-w-xl">
-          <form onSubmit={handleCreateQuestion} className="space-y-5">
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                SELECT PARENT LESSON
-              </label>
-              <select
-                value={selectedLessonId}
-                onChange={(e) => setSelectedLessonId(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-zinc-300 focus:outline-none focus:border-rose-500/50 transition-all"
+              <button
+                type="submit"
+                disabled={actionLoading}
+                className="w-full py-4 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition-all"
               >
-                {lessons.map(l => (
-                  <option key={l.id} value={l.id}>{l.title}</option>
-                ))}
-              </select>
-            </div>
+                {actionLoading ? 'Creating Course...' : 'PUBLISH COURSE & MODULE'}
+              </button>
+            </form>
+          </div>
+        )}
 
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                QUESTION PROMPT
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="What hooks are used to create reactive states?"
-                value={qText}
-                onChange={(e) => setQText(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500/50 transition-all"
-              />
-            </div>
+        {/* TAB CONTENT: Add Lesson */}
+        {activeTab === 'lesson' && (
+          <div className="bg-white shadow-sm border border-slate-100 rounded-2xl p-8 max-w-2xl animate-in fade-in zoom-in-95 duration-500">
+            <h3 className="text-xl font-bold text-slate-800 mb-6">Add Lesson Content</h3>
+            <form onSubmit={handleCreateLesson} className="space-y-6">
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Select Target Course
+                </label>
+                <select
+                  value={selectedCourseId}
+                  onChange={(e) => setSelectedCourseId(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+                >
+                  {courses.map(c => (
+                    <option key={c.id} value={c.id}>{c.title}</option>
+                  ))}
+                </select>
+              </div>
 
-            {/* Options grid inputs */}
-            <div className="space-y-3">
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-0.5 pl-0.5">
-                MULTIPLE CHOICE OPTIONS
-              </label>
-              {qOptions.map((opt, idx) => (
-                <div key={idx} className="relative">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-500 text-[10px] font-bold">
-                    OPTION {String.fromCharCode(65 + idx)}
-                  </div>
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Lesson Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Understanding useState"
+                  value={lTitle}
+                  onChange={(e) => setLTitle(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Lesson Content (Markdown Supported)
+                </label>
+                <textarea
+                  required
+                  placeholder="# Introduction..."
+                  value={lContent}
+                  onChange={(e) => setLContent(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl p-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all resize-none h-40"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                    Content Type
+                  </label>
+                  <select
+                    value={lType}
+                    onChange={(e) => setLType(e.target.value as any)}
+                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+                  >
+                    <option value="text">Text Article</option>
+                    <option value="video">Video Lecture</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                    Lesson XP Value
+                  </label>
                   <input
-                    type="text"
+                    type="number"
                     required
-                    placeholder={`Option text choice`}
-                    value={opt}
-                    onChange={(e) => {
-                      const newOpts = [...qOptions];
-                      newOpts[idx] = e.target.value;
-                      setQOptions(newOpts);
-                    }}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-2.5 pl-20 pr-4 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-rose-500/50 transition-all"
+                    value={lXPReward}
+                    onChange={(e) => setLXPReward(e.target.value)}
+                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
                   />
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <button
+                type="submit"
+                disabled={actionLoading || courses.length === 0}
+                className="w-full py-4 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition-all"
+              >
+                {actionLoading ? 'Saving Lesson...' : 'PUBLISH LESSON'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TAB CONTENT: Quiz Builder */}
+        {activeTab === 'question' && (
+          <div className="bg-white shadow-sm border border-slate-100 rounded-2xl p-8 max-w-2xl animate-in fade-in zoom-in-95 duration-500">
+            <h3 className="text-xl font-bold text-slate-800 mb-6">Quiz Builder</h3>
+            <form onSubmit={handleCreateQuestion} className="space-y-6">
               <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                  CORRECT CHOICE INDEX
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Select Parent Lesson
+                </label>
+                <select
+                  value={selectedLessonId}
+                  onChange={(e) => setSelectedLessonId(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+                >
+                  {lessons.map(l => (
+                    <option key={l.id} value={l.id}>{l.title}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Question Prompt
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Which hook is used for side effects?"
+                  value={qText}
+                  onChange={(e) => setQText(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+                />
+              </div>
+
+              {/* Options grid inputs */}
+              <div className="space-y-3">
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Multiple Choice Options
+                </label>
+                {qOptions.map((opt, idx) => (
+                  <div key={idx} className="relative flex items-center">
+                    <div className="absolute left-4 bg-emerald-100 text-emerald-700 font-black text-xs px-2 py-1 rounded-md">
+                      {String.fromCharCode(65 + idx)}
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder={`Option ${String.fromCharCode(65 + idx)} text`}
+                      value={opt}
+                      onChange={(e) => {
+                        const newOpts = [...qOptions];
+                        newOpts[idx] = e.target.value;
+                        setQOptions(newOpts);
+                      }}
+                      className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 pl-14 pr-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Correct Choice
                 </label>
                 <select
                   value={qCorrectIdx}
                   onChange={(e) => setQCorrectIdx(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 px-4 text-xs text-zinc-300 focus:outline-none focus:border-rose-500/50 transition-all"
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl py-3 px-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all"
                 >
-                  <option value="0">OPTION A</option>
-                  <option value="1">OPTION B</option>
-                  <option value="2">OPTION C</option>
-                  <option value="3">OPTION D</option>
+                  <option value="0">Option A</option>
+                  <option value="1">Option B</option>
+                  <option value="2">Option C</option>
+                  <option value="3">Option D</option>
                 </select>
               </div>
-            </div>
 
-            <div>
-              <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 pl-0.5">
-                EXPLANATION FEEDBACK (SHOW UPON ATTEMPT)
-              </label>
-              <textarea
-                placeholder="UseState is the React hook designed to store reactive values and trigger renders."
-                value={qExplanation}
-                onChange={(e) => setQExplanation(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500/50 transition-all resize-none h-24"
-              />
-            </div>
+              <div>
+                <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 pl-1">
+                  Explanation Feedback
+                </label>
+                <textarea
+                  placeholder="This hook is correct because..."
+                  value={qExplanation}
+                  onChange={(e) => setQExplanation(e.target.value)}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-xl p-4 text-sm text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all resize-none h-24"
+                />
+              </div>
 
-            <button
-              type="submit"
-              disabled={actionLoading || lessons.length === 0}
-              className="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-bold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center"
-            >
-              {actionLoading ? 'Saving Question...' : 'SAVE QUESTION TO BANK'}
-            </button>
-          </form>
-        </div>
-      )}
+              <button
+                type="submit"
+                disabled={actionLoading || lessons.length === 0}
+                className="w-full py-4 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition-all"
+              >
+                {actionLoading ? 'Saving Question...' : 'ADD TO QUESTION BANK'}
+              </button>
+            </form>
+          </div>
+        )}
 
+      </div>
     </div>
   );
 }

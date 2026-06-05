@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import prisma from '@/lib/prisma';
+import { syncToNeon } from '@/lib/sync';
 
 // Check if user is Admin
 async function isAdmin() {
@@ -295,6 +296,7 @@ export async function POST(request: Request) {
         return course;
       });
 
+      await syncToNeon('Course', newCourse);
       return NextResponse.json({ success: true, course: newCourse });
     }
 
@@ -319,6 +321,7 @@ export async function POST(request: Request) {
         }
       });
 
+      await syncToNeon('Course', newCourse);
       return NextResponse.json({ success: true, course: newCourse });
     }
 
@@ -344,6 +347,7 @@ export async function POST(request: Request) {
         }
       });
 
+      await syncToNeon('Lesson', newLesson);
       return NextResponse.json({ success: true, lesson: newLesson });
     }
 
@@ -363,6 +367,7 @@ export async function POST(request: Request) {
         }
       });
 
+      await syncToNeon('Question', newQuestion);
       return NextResponse.json({ success: true, question: newQuestion });
     }
 
