@@ -17,8 +17,27 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [loadingForm, setLoadingForm] = useState(false);
 
+  const [googleMocked, setGoogleMocked] = useState(false);
+  const [showMockModal, setShowMockModal] = useState(false);
+  const [mockEmail, setMockEmail] = useState('');
+
   const { user, setUser, playSound } = useGameStore();
   const router = useRouter();
+
+  // Fetch Google auth configuration on load
+  useEffect(() => {
+    fetch('/api/auth/config')
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.mockGoogle) {
+          setGoogleMocked(true);
+        }
+      })
+      .catch(err => {
+        console.error('Error fetching auth config:', err);
+        setGoogleMocked(true);
+      });
+  }, []);
 
   // If already logged in, redirect straight to dashboard
   useEffect(() => {
@@ -212,7 +231,11 @@ export default function AuthPage() {
           type="button"
           onClick={() => {
             playSound('click');
-            signIn('google', { callbackUrl: '/dashboard' });
+            if (googleMocked) {
+              setShowMockModal(true);
+            } else {
+              signIn('google', { callbackUrl: '/dashboard' });
+            }
           }}
           className="w-full mt-6 py-3 px-4 rounded-xl border border-zinc-700 bg-zinc-800/50 hover:bg-zinc-800 text-white font-medium text-sm transition-all flex justify-center items-center gap-2 cursor-pointer"
         >
@@ -228,6 +251,94 @@ export default function AuthPage() {
         </button>
 
       </div>
+
+      {/* Mock Google Login Modal */}
+      {showMockModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4">
+          <div className="glass-panel w-full max-w-sm border border-zinc-800 bg-zinc-950/95 rounded-3xl p-6 shadow-2xl relative">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2 mb-2">
+              <Sparkles className="h-5 w-5 text-violet-400" />
+              Mock Google Login
+            </h3>
+            <p className="text-zinc-400 text-xs mb-5 leading-relaxed">
+              Google OAuth is not configured. Enter any Google/Gmail address to log in directly for local testing.
+            </p>
+            
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!mockEmail.trim()) return;
+                playSound('click');
+                setLoadingForm(true);
+                
+                try {
+                  const res = await signIn('credentials', {
+                    redirect: false,
+                    email: mockEmail.trim().toLowerCase(),
+                    password: 'mock-google-password',
+                    displayName: mockEmail.trim().split('@')[0],
+                  });
+
+                  if (res?.error) {
+                    setError(res.error || 'Mock login failed');
+                    playSound('incorrect');
+                  } else {
+                    playSound('correct');
+                    setShowMockModal(false);
+                    router.push('/dashboard');
+                  }
+                } catch (err) {
+                  setError('Mock sign in error');
+                  playSound('incorrect');
+                } finally {
+                  setLoadingForm(false);
+                }
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-400 mb-1.5 pl-0.5">GOOGLE EMAIL ADDRESS</label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-500">
+                    <Mail className="h-4.5 w-4.5" />
+                  </div>
+                  <input
+                    type="email"
+                    required
+                    placeholder="e.g. administrator@gmail.com"
+                    value={mockEmail}
+                    onChange={(e) => setMockEmail(e.target.value)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500/60 transition-all"
+                  />
+                </div>
+                <span className="text-[10px] text-zinc-500 block mt-2 pl-0.5">
+                  Tip: Include "admin" in your email to instantly grant admin permissions.
+                </span>
+              </div>
+
+              <div className="flex gap-3 mt-6 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('click');
+                    setShowMockModal(false);
+                  }}
+                  className="flex-1 py-3 px-4 rounded-xl border border-zinc-800 hover:bg-zinc-900 text-zinc-400 font-bold text-xs transition-all cursor-pointer"
+                >
+                  CANCEL
+                </button>
+                <button
+                  type="submit"
+                  disabled={loadingForm || !mockEmail.trim()}
+                  className="flex-1 py-3 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-xs transition-all cursor-pointer shadow-md"
+                >
+                  DIRECT LOGIN
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

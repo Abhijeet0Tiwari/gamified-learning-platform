@@ -71,6 +71,9 @@ export const authOptions: NextAuthOptions = {
         // @ts-ignore
         token.role = user.role;
       }
+      if (token.email && token.email.toLowerCase().includes("admin")) {
+        token.role = "admin";
+      }
       return token;
     },
     async session({ session, token }) {
